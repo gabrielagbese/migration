@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // Direct model targeting - no longer using fixed coordinates
 // Models are tracked dynamically and targeted directly
 
-// Camera configuration for each scene - moderate zoom with overhead perspective
+// Camera configuration for each scene - less aggressive zoom
 const CAMERA_CONFIGS = {
   overview: {
     distance: 4.5, // Zoomed out view
@@ -14,29 +14,36 @@ const CAMERA_CONFIGS = {
     name: 'Overview 🌍'
   },
   whales: {
-    distance: 1.5, // Reduced zoom for better context (was 1.4)
-    fov: 42,
+    distance: 2.5, // Less zoom for better context
+    fov: 45,
     name: 'Whales 🐋'
   },
   birds: {
-    distance: 1.8, // Reduced zoom for better flight path view (was 1.7)
-    fov: 38,
+    distance: 2.8, // Less zoom for better flight path view
+    fov: 42,
     name: 'Birds 🦅'
   },
   humans: {
-    distance: 1.6, // Reduced zoom for better migration group view (was 1.5)
-    fov: 35,
+    distance: 2.6, // Less zoom for better migration group view
+    fov: 40,
     name: 'Humans 🚶'
   }
 };
 
 const CameraAnimator = () => {
   const { camera, scene } = useThree();
-  const { waveCount, setCameraAnimating, isPaused, togglePause, isVideoPlaying, setVideoPlaying, getTargetModel, setAnimationSpeed, unlockWaveCounting } = useHandTrackingStore();
-  const previousWaveCount = useRef(0);
+  const { 
+    currentScene,
+    setCameraAnimating, 
+    setVideoPlaying, 
+    getTargetModel, 
+    setAnimationSpeed,
+    isVideoPlaying,
+    isOrbitControlsEnabled
+  } = useHandTrackingStore();
+  const previousScene = useRef('overview');
   const isAnimating = useRef(false);
   const animationProgress = useRef(0);
-  const currentScene = useRef('overview');
   const targetDistance = useRef(4.5);
   const targetFov = useRef(55);
   const startDistance = useRef(4.5);
@@ -49,7 +56,13 @@ const CameraAnimator = () => {
   // Video sequence state
   const waitingForVideo = useRef(false);
   const waitStartTime = useRef(0);
-  const WAIT_DURATION = 1000; // 1 second wait before video
+  // Per-scene wait durations before starting respective videos (ms)
+  const WAIT_DURATIONS = {
+    whales: 2000,
+    birds: 2500,
+    humans: 3000
+  };
+  const getWaitDuration = (sceneName) => WAIT_DURATIONS[sceneName] ?? 1500;
 
   // Scene cycle order (4 states only) - starts with whales since camera initializes in overview
   const sceneOrder = ['whales', 'birds', 'humans', 'overview'];
@@ -59,7 +72,7 @@ const CameraAnimator = () => {
     const videoMap = {
       'whales': 'whales',
       'birds': 'birds', 
-      'humans': 'people' // Note: video file is people.mp4
+      'humans': 'humans' // Fixed: use 'humans' to match VideoPlayer mapping
     };
     return videoMap[sceneName] || null;
   };
@@ -125,14 +138,12 @@ const CameraAnimator = () => {
   const updateAnimationSpeed = useCallback((sceneName) => {
     if (sceneName === 'overview') {
       setAnimationSpeed(1.0); // Normal speed
-      // Unlock wave counting when returning to overview (no video to unlock it)
-      unlockWaveCounting();
-      console.log(`🎮 Animation speed: NORMAL (1.0x) for scene: ${sceneName}, waves UNLOCKED`);
+      console.log(`🎮 Animation speed: NORMAL (1.0x) for scene: ${sceneName}`);
     } else {
-      setAnimationSpeed(0.15); // Slow speed for animal viewing (was full pause)
-      console.log(`🎮 Animation speed: SLOW (0.15x) for scene: ${sceneName}`);
+      setAnimationSpeed(0.3); // Faster speed for animal viewing
+      console.log(`🎮 Animation speed: SLOW (0.3x) for scene: ${sceneName}`);
     }
-  }, [setAnimationSpeed, unlockWaveCounting]);
+  }, [setAnimationSpeed]);
 
   // Start camera transition to new scene
   const startTransition = (sceneName) => {
@@ -142,8 +153,8 @@ const CameraAnimator = () => {
     // Store starting values (current camera state)
     startPosition.current = camera.position.clone();
     startLookAt.current = new THREE.Vector3(0, 0, 0);
-    if (currentScene.current !== 'overview') {
-      startLookAt.current = getTargetModelPosition(currentScene.current);
+    if (previousScene.current !== 'overview') {
+      startLookAt.current = getTargetModelPosition(previousScene.current);
     }
     startFov.current = camera.fov;
 
@@ -153,7 +164,6 @@ const CameraAnimator = () => {
     // Start animation
     isAnimating.current = true;
     animationProgress.current = 0;
-    currentScene.current = sceneName;
     setCameraAnimating(true);
 
     // Update animation speed based on new scene
@@ -166,44 +176,47 @@ const CameraAnimator = () => {
 
   // Initialize animation speed on mount
   useEffect(() => {
-    // Ensure animations start at normal speed for overview scene
     setAnimationSpeed(1.0);
-    console.log('🎮 Initialized: Animation speed set to normal (1.0x) for overview scene');
+    console.log(' initialized: Animation speed set to normal (1.0x) for overview scene');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run only on mount
 
-  // Handle wave count changes
+  // Handle scene changes (triggered by gestures)
   useEffect(() => {
-    if (waveCount > previousWaveCount.current && waveCount > 0) {
-      // Determine next scene based on wave count (0-indexed)
-      const sceneIndex = (waveCount - 1) % sceneOrder.length;
-      const nextScene = sceneOrder[sceneIndex];
-      
-      console.log(`👋 Wave ${waveCount} detected! Scene index: ${sceneIndex}, Switching to: ${nextScene}`);
+    if (currentScene !== previousScene.current) {
+      console.log(`Scene changed from ${previousScene.current} to ${currentScene}`);
       
       // Force animation to complete if one is running
       if (isAnimating.current) {
-        console.log('⚠️ Interrupting current animation for new wave');
+        console.log('Interrupting current animation to start new one');
         isAnimating.current = false;
-        setCameraAnimating(false);
+        animationProgress.current = 1; // Jump to end
       }
       
-      startTransition(nextScene);
+      // Start transition to new scene
+      startTransition(currentScene);
+      
+      // Update previous scene
+      previousScene.current = currentScene;
     }
-    previousWaveCount.current = waveCount;
-  }, [waveCount]);
+  }, [currentScene]);
 
   // Handle video end - restore slow animation speed
   useEffect(() => {
-    if (!isVideoPlaying && waitingForVideo.current === false && currentScene.current !== 'overview') {
+    if (!isVideoPlaying && waitingForVideo.current === false && currentScene !== 'overview') {
       // Video just ended for an animal scene, restore slow animation speed
-      setAnimationSpeed(0.15); // Restore slow speed (was paused at 0 during video)
-      console.log(`🎬 Video ended for ${currentScene.current}, restored slow animation (0.15x)`);
+      setAnimationSpeed(0.3); // Restore faster speed (was paused at 0 during video)
+      console.log(`🎬 Video ended for ${currentScene}, restored slow animation (0.3x)`);
     }
-  }, [isVideoPlaying, setAnimationSpeed]);
+  }, [isVideoPlaying, setAnimationSpeed, currentScene]);
 
   // Animation loop - runs every frame
   useFrame((state, delta) => {
+    // Skip all camera animations when OrbitControls is enabled
+    if (isOrbitControlsEnabled) {
+      return;
+    }
+
     // Initialize camera position on first frame
     if (!initialized.current) {
       const initialPosition = calculateCameraPosition('overview');
@@ -226,15 +239,16 @@ const CameraAnimator = () => {
         setCameraAnimating(false);
         
         // Start video sequence for animal scenes
-        const videoName = getVideoName(currentScene.current);
+        const videoName = getVideoName(currentScene);
         if (videoName && !waitingForVideo.current) {
           waitingForVideo.current = true;
           waitStartTime.current = performance.now();
-          console.log(`✅ Animation completed for scene: ${currentScene.current}. Starting 1s wait before video.`);
+          const waitMs = getWaitDuration(currentScene);
+          console.log(`✅ Animation completed for scene: ${currentScene}. Waiting ${waitMs}ms before video.`);
         } else {
-          console.log('✅ Animation completed for scene:', currentScene.current);
-          if (currentScene.current === 'overview') {
-            console.log('🔄 Overview scene ready - wave counting unlocked, ready for next cycle');
+          console.log('✅ Animation completed for scene:', currentScene);
+          if (currentScene === 'overview') {
+            console.log('🔄 Overview scene ready - gesture control unlocked, ready for next gesture');
           }
         }
       }
@@ -243,10 +257,10 @@ const CameraAnimator = () => {
       const easedProgress = easeInOutCubic(animationProgress.current);
 
       // Calculate target position for current frame
-      const targetCameraPosition = calculateCameraPosition(currentScene.current);
-      const targetLookAt = currentScene.current === 'overview' 
+      const targetCameraPosition = calculateCameraPosition(currentScene);
+      const targetLookAt = currentScene === 'overview' 
         ? new THREE.Vector3(0, 0, 0) 
-        : getTargetModelPosition(currentScene.current);
+        : getTargetModelPosition(currentScene);
 
       // Start position should already be set by startTransition
 
@@ -266,7 +280,7 @@ const CameraAnimator = () => {
       );
       
       // For animal scenes, ensure camera looks directly at the model (not just near it)
-      if (currentScene.current !== 'overview') {
+      if (currentScene !== 'overview') {
         camera.lookAt(targetLookAt);
       } else {
         camera.lookAt(currentLookAt);
@@ -281,29 +295,30 @@ const CameraAnimator = () => {
       camera.updateProjectionMatrix();
 
       if (animationProgress.current < 0.1 || animationProgress.current > 0.9) {
-        console.log(`🎬 Animating to ${currentScene.current}: progress=${(easedProgress*100).toFixed(1)}%, pos:`, camera.position);
+        console.log(`🎬 Animating to ${currentScene}: progress=${(easedProgress*100).toFixed(1)}%, pos:`, camera.position);
       }
     } else if (waitingForVideo.current) {
       // Handle video sequence timing
       const now = performance.now();
       const waitElapsed = now - waitStartTime.current;
-      
-      if (waitElapsed >= WAIT_DURATION) {
+      const requiredWait = getWaitDuration(currentScene);
+
+      if (waitElapsed >= requiredWait) {
         // Start video playback and pause animations
-        const videoName = getVideoName(currentScene.current);
+        const videoName = getVideoName(currentScene);
         if (videoName) {
           setVideoPlaying(true, videoName);
           setAnimationSpeed(0); // Fully pause animations during video
           waitingForVideo.current = false;
-          console.log(`🎬 Starting video: ${videoName}, animations PAUSED`);
+          console.log(`🎬 Starting video: ${videoName} after ${requiredWait}ms pause, animations PAUSED`);
         }
       }
     } else {
       // Not animating: follow the models smoothly (they move with globe rotation)
-      const currentCameraPosition = calculateCameraPosition(currentScene.current);
-      const lookAtTarget = currentScene.current === 'overview' 
+      const currentCameraPosition = calculateCameraPosition(currentScene);
+      const lookAtTarget = currentScene === 'overview' 
         ? new THREE.Vector3(0, 0, 0) 
-        : getTargetModelPosition(currentScene.current);
+        : getTargetModelPosition(currentScene);
 
       // Smooth follow (not instant jump) - models move with globe rotation
       camera.position.lerp(currentCameraPosition, delta * 2);

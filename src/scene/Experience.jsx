@@ -3,12 +3,22 @@ import { Perf } from "r3f-perf";
 import MigrationGlobe from "../components/HandControlledGlobe";
 import PulsingStars from "../components/PulsingStars";
 import CameraAnimator from "../components/CameraAnimator";
+import { useHandTrackingStore } from "../store/handTrackingStore";
 
 export const Experience = () => {
+  const { isOrbitControlsEnabled, isUIVisible } = useHandTrackingStore();
+  
   return (
     <>
-      {/* OrbitControls disabled to prevent interference with wave-controlled camera */}
-      {/* <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} /> */}
+      {/* OrbitControls conditionally enabled */}
+      {isOrbitControlsEnabled && (
+        <OrbitControls 
+          enablePan={true} 
+          enableZoom={true} 
+          enableRotate={true}
+          autoRotate={false}
+        />
+      )}
       
       {/* Enhanced lighting for bright, visible globe */}
       <ambientLight intensity={0.6} />
@@ -41,8 +51,8 @@ export const Experience = () => {
       {/* Wave-triggered camera animations */}
       <CameraAnimator />
       
-      {/* Performance Monitor */}
-      {/* <Perf position="top-left" /> */}
+      {/* Performance Monitor - enabled for gesture control testing */}
+      {isUIVisible && <Perf position="top-left" />}
     </>
   );
 };

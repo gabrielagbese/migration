@@ -2,10 +2,24 @@ import React, { useMemo, useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { latLngToVector3, generateElevatedArc } from '../utils/globeCoordinates';
-import { Model as Birds } from './Birds';
+import { Model as OneBird } from '../../Onebird';
 import { Model as Whale } from './Whale';
 import { Model as Male } from './Male';
 import { useHandTrackingStore } from '../store/handTrackingStore';
+
+// Bird migration configuration - fixed scaling and better organization
+const BIRD_CONFIG = {
+  // First migration path (Europe to Africa)
+  path1: {
+    baseScale: 0.0075, // Reduced by half from 0.015
+    speed: 1.6 // Increased for faster bird movement
+  },
+  // Second migration path (Africa to Cape Town)
+  path2: {
+    baseScale: 0.00625, // Reduced by half from 0.0125
+    speed: 1.6
+  }
+};
 
 const GlobeMarkers = ({ showMigration = true }) => {
   const migrationGroupRef = useRef();
@@ -232,8 +246,11 @@ const GlobeMarkers = ({ showMigration = true }) => {
         <lineBasicMaterial color={migrationPath.color} transparent opacity={0.4} />
       </line>
       
-      {/* Multiple migrating birds */}
-      <MigratingBirds points={migrationPath.points} />
+      {/* Multiple migrating birds - organized like humans */}
+      <MigratingBird points={migrationPath.points} speed={BIRD_CONFIG.path1.speed} scale={BIRD_CONFIG.path1.baseScale} />
+      <MigratingBird points={migrationPath.points} delay={3} speed={BIRD_CONFIG.path1.speed} scale={BIRD_CONFIG.path1.baseScale * 0.9} lateralOffset={0.015} />
+      <MigratingBird points={migrationPath.points} delay={6} speed={BIRD_CONFIG.path1.speed} scale={BIRD_CONFIG.path1.baseScale * 1.1} lateralOffset={-0.015} />
+      <MigratingBird points={migrationPath.points} delay={9} speed={BIRD_CONFIG.path1.speed} scale={BIRD_CONFIG.path1.baseScale * 0.95} lateralOffset={0.025} />
 
       {/* Birds segment 2: Africa -> Cape Town */}
       {migrationPath2 && (
@@ -249,7 +266,9 @@ const GlobeMarkers = ({ showMigration = true }) => {
             </bufferGeometry>
             <lineBasicMaterial color={migrationPath2.color} transparent opacity={0.35} />
           </line>
-          <MigratingBirds points={migrationPath2.points} />
+          <MigratingBird points={migrationPath2.points} speed={BIRD_CONFIG.path2.speed} scale={BIRD_CONFIG.path2.baseScale} />
+          <MigratingBird points={migrationPath2.points} delay={4} speed={BIRD_CONFIG.path2.speed} scale={BIRD_CONFIG.path2.baseScale * 0.9} lateralOffset={0.02} />
+          <MigratingBird points={migrationPath2.points} delay={8} speed={BIRD_CONFIG.path2.speed} scale={BIRD_CONFIG.path2.baseScale * 1.05} lateralOffset={-0.015} />
         </group>
       )}
 
@@ -276,14 +295,14 @@ const GlobeMarkers = ({ showMigration = true }) => {
             width={0.08}
             opacity={0.6}
           />
-          {/* Pod of seven whales with varied spacing and sizes */}
-          <MigratingWhale points={whalePath.points} speed={0.6} scale={0.0001} />
-          <MigratingWhale points={whalePath.points} delay={3} speed={0.6} scale={0.00011} lateralOffset={0.02} />
-          <MigratingWhale points={whalePath.points} delay={6} speed={0.6} scale={0.00012} lateralOffset={-0.025} />
-          <MigratingWhale points={whalePath.points} delay={9} speed={0.6} scale={0.00009} lateralOffset={0.035} />
-          <MigratingWhale points={whalePath.points} delay={12} speed={0.6} scale={0.00013} lateralOffset={-0.03} />
-          <MigratingWhale points={whalePath.points} delay={15} speed={0.6} scale={0.00008} lateralOffset={0.04} />
-          <MigratingWhale points={whalePath.points} delay={18} speed={0.6} scale={0.0001} lateralOffset={-0.035} />
+          {/* Pod of seven whales with wider spacing and staggered timing */}
+          <MigratingWhale points={whalePath.points} speed={1.2} scale={0.0001} />
+          <MigratingWhale points={whalePath.points} delay={4} speed={1.2} scale={0.00011} lateralOffset={0.03} />
+          <MigratingWhale points={whalePath.points} delay={8} speed={1.2} scale={0.00012} lateralOffset={-0.04} />
+          <MigratingWhale points={whalePath.points} delay={12} speed={1.2} scale={0.00009} lateralOffset={0.05} />
+          <MigratingWhale points={whalePath.points} delay={16} speed={1.2} scale={0.00013} lateralOffset={-0.06} />
+          <MigratingWhale points={whalePath.points} delay={20} speed={1.2} scale={0.00008} lateralOffset={0.07} />
+          <MigratingWhale points={whalePath.points} delay={24} speed={1.2} scale={0.0001} lateralOffset={-0.08} />
         </group>
       )}
 
@@ -308,13 +327,13 @@ const GlobeMarkers = ({ showMigration = true }) => {
             width={0.08}
             opacity={0.6}
           />
-          <MigratingWhale points={whalePath2.points} speed={0.6} scale={0.0001} />
-          <MigratingWhale points={whalePath2.points} delay={3} speed={0.6} scale={0.00011} lateralOffset={0.02} />
-          <MigratingWhale points={whalePath2.points} delay={6} speed={0.6} scale={0.00012} lateralOffset={-0.025} />
-          <MigratingWhale points={whalePath2.points} delay={9} speed={0.6} scale={0.00009} lateralOffset={0.035} />
-          <MigratingWhale points={whalePath2.points} delay={12} speed={0.6} scale={0.00013} lateralOffset={-0.03} />
-          <MigratingWhale points={whalePath2.points} delay={15} speed={0.6} scale={0.00008} lateralOffset={0.04} />
-          <MigratingWhale points={whalePath2.points} delay={18} speed={0.6} scale={0.0001} lateralOffset={-0.035} />
+          <MigratingWhale points={whalePath2.points} speed={1.2} scale={0.0001} />
+          <MigratingWhale points={whalePath2.points} delay={4} speed={1.2} scale={0.00011} lateralOffset={0.03} />
+          <MigratingWhale points={whalePath2.points} delay={8} speed={1.2} scale={0.00012} lateralOffset={-0.04} />
+          <MigratingWhale points={whalePath2.points} delay={12} speed={1.2} scale={0.00009} lateralOffset={0.05} />
+          <MigratingWhale points={whalePath2.points} delay={16} speed={1.2} scale={0.00013} lateralOffset={-0.06} />
+          <MigratingWhale points={whalePath2.points} delay={20} speed={1.2} scale={0.00008} lateralOffset={0.07} />
+          <MigratingWhale points={whalePath2.points} delay={24} speed={1.2} scale={0.0001} lateralOffset={-0.08} />
         </group>
       )}
 
@@ -332,11 +351,15 @@ const GlobeMarkers = ({ showMigration = true }) => {
             ]} />
             <meshBasicMaterial color={asiaFootPath.color} transparent opacity={0.5} />
           </mesh>
-          {/* Multiple migrating males with slight offsets and delays - MAIN EURASIA ARC */}
-          <MigratingMale points={asiaFootPath.points} speed={0.6} scale={0.025} isMainPath={true} />
-          <MigratingMale points={asiaFootPath.points} delay={3} speed={0.6} scale={0.023} lateralOffset={0.02} isMainPath={true} />
-          <MigratingMale points={asiaFootPath.points} delay={6} speed={0.6} scale={0.027} lateralOffset={-0.02} isMainPath={true} />
-          <MigratingMale points={asiaFootPath.points} delay={9} speed={0.6} scale={0.024} lateralOffset={0.03} isMainPath={true} />
+          {/* Multiple migrating males with more instances and varied offsets - MAIN EURASIA ARC */}
+          <MigratingMale points={asiaFootPath.points} speed={1.2} scale={0.025} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={2} speed={1.2} scale={0.023} lateralOffset={0.015} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={4} speed={1.2} scale={0.027} lateralOffset={-0.02} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={6} speed={1.2} scale={0.024} lateralOffset={0.03} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={8} speed={1.2} scale={0.026} lateralOffset={-0.035} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={10} speed={1.2} scale={0.022} lateralOffset={0.045} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={12} speed={1.2} scale={0.028} lateralOffset={-0.05} isMainPath={true} />
+          <MigratingMale points={asiaFootPath.points} delay={14} speed={1.2} scale={0.024} lateralOffset={0.06} isMainPath={true} />
         </group>
       )}
 
@@ -353,10 +376,12 @@ const GlobeMarkers = ({ showMigration = true }) => {
             ]} />
             <meshBasicMaterial color={asiaFootPath2.color} transparent opacity={0.5} />
           </mesh>
-          <MigratingMale points={asiaFootPath2.points} speed={0.6} scale={0.025} isMainPath={false} />
-          <MigratingMale points={asiaFootPath2.points} delay={3} speed={0.6} scale={0.023} lateralOffset={0.02} isMainPath={false} />
-          <MigratingMale points={asiaFootPath2.points} delay={6} speed={0.6} scale={0.027} lateralOffset={-0.02} isMainPath={false} />
-          <MigratingMale points={asiaFootPath2.points} delay={9} speed={0.6} scale={0.024} lateralOffset={0.03} isMainPath={false} />
+          <MigratingMale points={asiaFootPath2.points} speed={1.2} scale={0.025} isMainPath={false} />
+          <MigratingMale points={asiaFootPath2.points} delay={2} speed={1.2} scale={0.023} lateralOffset={0.015} isMainPath={false} />
+          <MigratingMale points={asiaFootPath2.points} delay={4} speed={1.2} scale={0.027} lateralOffset={-0.02} isMainPath={false} />
+          <MigratingMale points={asiaFootPath2.points} delay={6} speed={1.2} scale={0.024} lateralOffset={0.03} isMainPath={false} />
+          <MigratingMale points={asiaFootPath2.points} delay={8} speed={1.2} scale={0.026} lateralOffset={-0.035} isMainPath={false} />
+          <MigratingMale points={asiaFootPath2.points} delay={10} speed={1.2} scale={0.022} lateralOffset={0.045} isMainPath={false} />
         </group>
       )}
     </group>
@@ -380,33 +405,15 @@ const Marker = ({ lat, lng, color = '#ffffff', outer = '#ffffff', radius = 1.02 
   );
 };
 
-// Component for migrating birds (model already contains multiple birds)
-const MigratingBirds = ({ points }) => {
-  // Render two flocks; the second trails the first further back
-  return (
-    <group>
-      {/* Leader */}
-      {/* <MigratingBird points={points} delay={8} speed={1} scale={0.07} /> */}
-      {/* Middle flock 4s behind leader */}
-      <MigratingBird points={points} delay={3} speed={1} scale={0.05} />
-      {/* Tail flock 4s behind middle (8s behind leader) */}
-      <MigratingBird points={points} delay={0} speed={1} scale={0.05} />    
-    </group>
-  );
-};
 
 // Single migrating bird component
-const MigratingBird = ({ points, delay = 0, speed = 1, scale = 1 }) => {
+const MigratingBird = ({ points, delay = 0, speed = 1, scale = 1, lateralOffset = 0 }) => {
   const birdRef = useRef();
   const { animationSpeed, registerModelRef } = useHandTrackingStore((s) => ({
     animationSpeed: s.animationSpeed,
     registerModelRef: s.registerModelRef
   }));
   
-  // Optional offsets for fine-tuning orientation (fixed constants now that Leva is removed)
-  const rotationX = 0;
-  const rotationY = 0;
-  const rotationZ = 0;
 
   // Register this bird model ref on mount
   useEffect(() => {
@@ -430,7 +437,6 @@ const MigratingBird = ({ points, delay = 0, speed = 1, scale = 1 }) => {
         
         // Interpolate position between current and next point
         const position = new THREE.Vector3().lerpVectors(currentPoint, nextPoint, t);
-        birdRef.current.position.copy(position);
         
         // Dynamic orientation: face along path tangent with surface-normal up
         const forward = new THREE.Vector3().subVectors(nextPoint, currentPoint).normalize();
@@ -440,31 +446,20 @@ const MigratingBird = ({ points, delay = 0, speed = 1, scale = 1 }) => {
 
         const basis = new THREE.Matrix4().makeBasis(right, correctedUp, forward);
         const baseQuat = new THREE.Quaternion().setFromRotationMatrix(basis);
-        // Many GLTF models face -Z or -X; flip 180° around Y to face path direction
-        const alignQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+        // Fix bird orientation - no additional rotation needed for Quetzal model
+        birdRef.current.quaternion.copy(baseQuat);
 
-        // Apply user-controlled offsets (yaw/pitch/roll)
-        const offsetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(rotationX, rotationY, rotationZ, 'XYZ'));
-        birdRef.current.quaternion.copy(baseQuat).multiply(alignQuat).multiply(offsetQuat);
-        
-        // Fade in/out effect for smooth appearance/disappearance
-        const fadeProgress = progress / (points.length - 1);
-        const opacity = Math.sin(fadeProgress * Math.PI);
-        
-        // Apply opacity to all bird materials
-        birdRef.current.traverse((child) => {
-          if (child.material) {
-            child.material.transparent = true;
-            child.material.opacity = opacity * 0.9;
-          }
-        });
+        // Apply lateral offset to create formation flying
+        const lateral = right.clone().multiplyScalar(lateralOffset);
+        const offsetPosition = position.clone().add(lateral);
+        birdRef.current.position.copy(offsetPosition);
       }
     }
   });
 
   return (
-    <group ref={birdRef} scale={[scale * 1.25 , scale, scale]}>
-      <Birds />
+    <group ref={birdRef} scale={[scale, scale, scale]}>
+      <OneBird />
     </group>
   );
 };

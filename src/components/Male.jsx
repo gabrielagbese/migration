@@ -19,6 +19,9 @@ export function Model(props) {
   const clone = React.useMemo(() => SkeletonUtils.clone(scene), [scene])
   const { nodes, materials } = useGraph(clone)
   const { actions } = useAnimations(animations, group)
+  // Per-instance randomization for natural desync
+  const phaseRef = React.useRef(Math.random() * 1.5) // seconds offset
+  const speedRef = React.useRef(0.9 + Math.random() * 0.3) // 0.9x - 1.2x
   React.useEffect(() => {
     if (!actions) return
     const allActions = Object.values(actions).filter(Boolean)
@@ -27,7 +30,13 @@ export function Model(props) {
       action.setLoop(THREE.LoopRepeat, Infinity)
       action.clampWhenFinished = false
       action.enabled = true
-      action.timeScale = 1
+      action.timeScale = speedRef.current
+      // Apply per-instance start time offset to desynchronize walking cycle
+      try {
+        action.time = phaseRef.current
+      } catch (e) {
+        // ignore if not supported
+      }
       action.play()
     })
     return () => allActions.forEach((action) => action.stop())

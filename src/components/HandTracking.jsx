@@ -14,7 +14,7 @@ const HandTracking = () => {
   const [showCameraSelector, setShowCameraSelector] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [showDebugSkeleton, setShowDebugSkeleton] = useState(true);
-  
+
   // Refs for MediaPipe instances
   const handsRef = useRef(null);
   const poseRef = useRef(null);
@@ -63,7 +63,7 @@ const HandTracking = () => {
       validDirChanges: 0,
       lastWaveTime: 0,
       // classification helpers
-      maxAmpNorm: 0, 
+      maxAmpNorm: 0,
       maxElbowAmpNorm: 0,
       maxShoulderCenterAmpNorm: 0,
       lastElbowX: null,
@@ -72,7 +72,7 @@ const HandTracking = () => {
       lastExtremeShoulderCenterX: null,
     }
   });
-  
+
   const { setIsPersonDetected, isWebcamVisible, isUIVisible, incrementWaveCount } = useHandTrackingStore();
 
   // Enumerate available cameras on mount (don't auto-start)
@@ -82,34 +82,34 @@ const HandTracking = () => {
         // Request permission first to get camera labels
         const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
         tempStream.getTracks().forEach(track => track.stop());
-        
+
         const devices = await navigator.mediaDevices.enumerateDevices();
         const videoDevices = devices.filter(device => device.kind === 'videoinput');
         setAvailableCameras(videoDevices);
-        
+
         // Set default camera (prefer external cameras if available)
         if (videoDevices.length > 0) {
-          const externalCamera = videoDevices.find(device => 
+          const externalCamera = videoDevices.find(device =>
             device.label.toLowerCase().includes('usb') ||
             device.label.toLowerCase().includes('external') ||
             device.label.toLowerCase().includes('webcam')
           );
           setSelectedCameraId(externalCamera ? externalCamera.deviceId : videoDevices[0].deviceId);
         }
-        
+
         console.log('📹 Available cameras:', videoDevices.map(d => d.label));
       } catch (err) {
         console.error('Error enumerating cameras:', err);
       }
     };
-    
+
     getCameras();
   }, []);
 
   // Cleanup function
   const cleanup = () => {
     console.log('🧹 Cleaning up MediaPipe instances...');
-    
+
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -129,7 +129,7 @@ const HandTracking = () => {
       poseRef.current.close();
       poseRef.current = null;
     }
-    
+
     setIsActive(false);
   };
 
@@ -139,13 +139,13 @@ const HandTracking = () => {
       setError('Please select a camera first');
       return;
     }
-    
+
     // Cleanup any existing instances
     cleanup();
-    
+
     setIsLoading(true);
     setError(null);
-    
+
     try {
       console.log('🚀 Initializing MediaPipe Hands...');
       handsRef.current = new Hands({
@@ -162,43 +162,54 @@ const HandTracking = () => {
       handsRef.current.onResults((results) => {
         const canvas = canvasRef.current;
         if (!canvas) return;
-        
+
         const ctx = canvas.getContext('2d');
-        
+
         // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        
+
         // Draw video frame
         ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
-        
+
         // Draw hand landmarks if debug mode is on
         if (showDebugSkeleton && results.multiHandLandmarks) {
           for (const landmarks of results.multiHandLandmarks) {
             drawHandLandmarks(ctx, landmarks, canvas.width, canvas.height);
           }
         }
-        
-        // Person detection
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const variance = calculateImageVariance(imageData);
-        setIsPersonDetected(variance > 1000);
+
+        // Person detection handled via Pose results below
       });
 
       console.log('🚀 Initializing MediaPipe Pose...');
       poseRef.current = new Pose({
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
       });
-      
+
       poseRef.current.setOptions({
         modelComplexity: 1,
         smoothLandmarks: true,
         minDetectionConfidence: 0.5,
         minTrackingConfidence: 0.5
       });
-      
+
+      const lastPositiveDetectionRef = { current: 0 };
+      const DETECTION_TIMEOUT_MS = 1000;
       poseRef.current.onResults((poseResults) => {
         processPoseForWaves(poseResults);
-        
+
+        // Person detection: consider person present if pose landmarks are detected
+        const hasPose = !!poseResults.poseLandmarks && poseResults.poseLandmarks.length > 0;
+        if (hasPose) {
+          lastPositiveDetectionRef.current = Date.now();
+          setIsPersonDetected(true);
+        } else {
+          const since = Date.now() - lastPositiveDetectionRef.current;
+          if (since > DETECTION_TIMEOUT_MS) {
+            setIsPersonDetected(false);
+          }
+        }
+
         // Draw pose landmarks if debug mode is on
         if (showDebugSkeleton && poseResults.poseLandmarks) {
           const canvas = canvasRef.current;
@@ -212,22 +223,22 @@ const HandTracking = () => {
       console.log('📹 Initializing camera with device ID:', selectedCameraId);
       if (videoRef.current) {
         const constraints = {
-          video: { 
-            deviceId: { exact: selectedCameraId }, 
-            width: 640, 
-            height: 480 
+          video: {
+            deviceId: { exact: selectedCameraId },
+            width: 640,
+            height: 480
           }
         };
-        
+
         console.log('📹 Requesting camera with constraints:', constraints);
         streamRef.current = await navigator.mediaDevices.getUserMedia(constraints);
-        
+
         // Log which camera we actually got
         const videoTrack = streamRef.current.getVideoTracks()[0];
         console.log('✅ Got camera:', videoTrack.label, '(ID:', videoTrack.getSettings().deviceId, ')');
-        
+
         videoRef.current.srcObject = streamRef.current;
-        
+
         await new Promise((resolve) => {
           videoRef.current.onloadedmetadata = () => {
             videoRef.current.play();
@@ -247,9 +258,9 @@ const HandTracking = () => {
           }
           animationFrameRef.current = requestAnimationFrame(sendFrame);
         };
-        
+
         sendFrame();
-        
+
         setIsLoading(false);
         setIsActive(true);
         setHasStarted(true);
@@ -281,20 +292,20 @@ const HandTracking = () => {
       [0, 17], [17, 18], [18, 19], [19, 20], // Pinky
       [5, 9], [9, 13], [13, 17] // Palm
     ];
-    
+
     ctx.strokeStyle = '#00FF00';
     ctx.lineWidth = 2;
-    
+
     for (const [start, end] of connections) {
       const startPoint = landmarks[start];
       const endPoint = landmarks[end];
-      
+
       ctx.beginPath();
       ctx.moveTo(startPoint.x * width, startPoint.y * height);
       ctx.lineTo(endPoint.x * width, endPoint.y * height);
       ctx.stroke();
     }
-    
+
     // Draw landmarks
     ctx.fillStyle = '#FF0000';
     for (const landmark of landmarks) {
@@ -314,14 +325,14 @@ const HandTracking = () => {
       [11, 23], [12, 24], // Torso
       [23, 24] // Hips
     ];
-    
+
     ctx.strokeStyle = '#00FFFF';
     ctx.lineWidth = 2;
-    
+
     for (const [start, end] of connections) {
       const startPoint = landmarks[start];
       const endPoint = landmarks[end];
-      
+
       if (startPoint && endPoint && startPoint.visibility > 0.5 && endPoint.visibility > 0.5) {
         ctx.beginPath();
         ctx.moveTo(startPoint.x * width, startPoint.y * height);
@@ -329,7 +340,7 @@ const HandTracking = () => {
         ctx.stroke();
       }
     }
-    
+
     // Draw key landmarks (wrists, elbows, shoulders)
     ctx.fillStyle = '#FFFF00';
     const keyPoints = [11, 12, 13, 14, 15, 16]; // Shoulders, elbows, wrists
@@ -480,20 +491,20 @@ const HandTracking = () => {
     const data = imageData.data;
     let sum = 0;
     let count = 0;
-    
+
     // Sample every 16th pixel for performance
     for (let i = 0; i < data.length; i += 64) {
       sum += data[i]; // Red channel
       count++;
     }
-    
+
     const mean = sum / count;
     let variance = 0;
-    
+
     for (let i = 0; i < data.length; i += 64) {
       variance += Math.pow(data[i] - mean, 2);
     }
-    
+
     return variance / count;
   };
 
@@ -501,7 +512,7 @@ const HandTracking = () => {
 
   if (error) {
     return (
-      <div className="fixed top-4 right-4 bg-red-500 text-white p-4 rounded-lg shadow-lg z-50">
+      <div className="fixed top-4 right-4 z-50 p-4 text-white bg-red-500 rounded-lg shadow-lg">
         <h3 className="font-bold">Hand Tracking Error</h3>
         <p>{error}</p>
       </div>
@@ -509,12 +520,11 @@ const HandTracking = () => {
   }
 
   return (
-    <div 
-      className={`fixed bottom-4 right-4 z-50 transition-opacity duration-300 ${
-        isWebcamVisible && isUIVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-      }`}
+    <div
+      className={`fixed bottom-4 right-4 z-50 transition-opacity duration-300 ${isWebcamVisible && isUIVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
     >
-      <div className="bg-black rounded-lg overflow-hidden shadow-lg">
+      <div className="overflow-hidden bg-black rounded-lg shadow-lg">
         <div className="relative">
           <video
             ref={videoRef}
@@ -529,38 +539,37 @@ const HandTracking = () => {
             height={240}
             className="block"
           />
-          
+
           {isLoading && (
-            <div className="absolute inset-0 bg-black bg-opacity-75 flex items-center justify-center">
-              <div className="text-white text-sm">Loading camera...</div>
+            <div className="flex absolute inset-0 justify-center items-center bg-black bg-opacity-75">
+              <div className="text-sm text-white">Loading camera...</div>
             </div>
           )}
-          
-          <div className="absolute top-2 left-2 flex flex-col space-y-1">
-            <div className="flex items-center space-x-2 bg-black bg-opacity-50 px-2 py-1 rounded">
+
+          <div className="flex absolute top-2 left-2 flex-col space-y-1">
+            <div className="flex items-center px-2 py-1 space-x-2 bg-black bg-opacity-50 rounded">
               <div className={`w-3 h-3 rounded-full ${isActive ? 'bg-green-500' : 'bg-red-500'}`}></div>
-              <span className="text-white text-xs">
+              <span className="text-xs text-white">
                 {isActive ? 'Active' : 'Inactive'}
               </span>
             </div>
             {showDebugSkeleton && isActive && (
-              <div className="bg-green-900 bg-opacity-75 px-2 py-1 rounded">
-                <span className="text-green-200 text-xs">💀 Debug ON</span>
+              <div className="px-2 py-1 bg-green-900 bg-opacity-75 rounded">
+                <span className="text-xs text-green-200">💀 Debug ON</span>
               </div>
             )}
           </div>
-          
+
           {/* Top-right controls */}
-          <div className="absolute top-2 right-2 flex space-x-1">
+          <div className="flex absolute top-2 right-2 space-x-1">
             {/* Skeleton debug toggle */}
             {isActive && (
               <button
                 onClick={() => setShowDebugSkeleton(!showDebugSkeleton)}
-                className={`p-1.5 rounded transition-all ${
-                  showDebugSkeleton 
-                    ? 'bg-green-600 bg-opacity-75 hover:bg-opacity-100' 
+                className={`p-1.5 rounded transition-all ${showDebugSkeleton
+                    ? 'bg-green-600 bg-opacity-75 hover:bg-opacity-100'
                     : 'bg-gray-800 bg-opacity-75 hover:bg-opacity-100'
-                } text-white`}
+                  } text-white`}
                 title={showDebugSkeleton ? 'Hide Skeleton' : 'Show Skeleton'}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -568,12 +577,12 @@ const HandTracking = () => {
                 </svg>
               </button>
             )}
-            
+
             {/* Camera selector button */}
             {availableCameras.length > 1 && (
               <button
                 onClick={() => setShowCameraSelector(!showCameraSelector)}
-                className="bg-gray-800 bg-opacity-75 hover:bg-opacity-100 text-white p-1.5 rounded transition-all"
+                className="p-1.5 text-white bg-gray-800 bg-opacity-75 rounded transition-all hover:bg-opacity-100"
                 title="Select Camera"
                 disabled={isActive}
               >
@@ -585,11 +594,11 @@ const HandTracking = () => {
             )}
           </div>
         </div>
-        
+
         {/* Camera selector dropdown */}
         {showCameraSelector && availableCameras.length > 1 && !isActive && (
-          <div className="bg-gray-900 p-2 space-y-1">
-            <div className="text-white text-xs font-semibold mb-2 px-2">Select Camera:</div>
+          <div className="p-2 space-y-1 bg-gray-900">
+            <div className="px-2 mb-2 text-xs font-semibold text-white">Select Camera:</div>
             {availableCameras.map((camera, index) => (
               <button
                 key={camera.deviceId}
@@ -598,11 +607,10 @@ const HandTracking = () => {
                   setShowCameraSelector(false);
                   console.log('📹 Selected camera:', camera.label);
                 }}
-                className={`w-full text-left px-2 py-1.5 text-xs rounded transition-colors ${
-                  selectedCameraId === camera.deviceId
+                className={`w-full text-left px-2 py-1.5 text-xs rounded transition-colors ${selectedCameraId === camera.deviceId
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                }`}
+                  }`}
               >
                 <div className="flex items-center space-x-2">
                   {selectedCameraId === camera.deviceId && (
@@ -616,14 +624,14 @@ const HandTracking = () => {
             ))}
           </div>
         )}
-        
+
         {/* Start/Stop/Restart Controls */}
-        <div className="bg-gray-900 p-2 flex space-x-2">
+        <div className="flex p-2 space-x-2 bg-gray-900">
           {!hasStarted ? (
             <button
               onClick={initializeHandTracking}
               disabled={!selectedCameraId || isLoading}
-              className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white px-3 py-2 rounded text-sm font-medium transition-colors"
+              className="flex-1 px-3 py-2 text-sm font-medium text-white bg-green-600 rounded transition-colors hover:bg-green-700 disabled:bg-gray-700 disabled:cursor-not-allowed"
             >
               {isLoading ? '⏳ Starting...' : '▶️ Start Tracking'}
             </button>
@@ -634,14 +642,14 @@ const HandTracking = () => {
                   cleanup();
                   setHasStarted(false);
                 }}
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-sm font-medium transition-colors"
+                className="flex-1 px-3 py-2 text-sm font-medium text-white bg-red-600 rounded transition-colors hover:bg-red-700"
               >
                 ⏹️ Stop
               </button>
               <button
                 onClick={initializeHandTracking}
                 disabled={isLoading}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 text-white px-3 py-2 rounded text-sm font-medium transition-colors"
+                className="flex-1 px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded transition-colors hover:bg-blue-700 disabled:bg-gray-700"
                 title="Restart with current camera"
               >
                 {isLoading ? '⏳ Restarting...' : '🔄 Restart'}
