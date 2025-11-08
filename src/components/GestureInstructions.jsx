@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useHandTrackingStore } from '../store/handTrackingStore';
 
 /**
  * Gesture Instructions Overlay
@@ -8,7 +7,6 @@ import { useHandTrackingStore } from '../store/handTrackingStore';
 const GestureInstructions = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [hasShown, setHasShown] = useState(false);
-  const { isUIVisible } = useHandTrackingStore();
 
   useEffect(() => {
     // Show instructions after a short delay on first load
@@ -31,7 +29,6 @@ const GestureInstructions = () => {
       <button
         onClick={() => setIsVisible(true)}
         className="fixed bottom-4 left-4 bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-medium z-40 transition-colors"
-        style={{ display: isUIVisible ? 'block' : 'none' }}
       >
         🤲 Show Gestures
       </button>
@@ -39,7 +36,7 @@ const GestureInstructions = () => {
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50" style={{ display: isUIVisible ? 'flex' : 'none' }}>
+    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 max-w-md mx-4 shadow-2xl">
         <div className="text-center mb-4">
           <h2 className="text-2xl font-bold text-gray-800 mb-2">
@@ -76,7 +73,7 @@ const GestureInstructions = () => {
           </div>
 
           <div className="flex items-center space-x-3 p-3 bg-purple-50 rounded-lg">
-            <span className="text-2xl">✊</span>
+            <span className="text-2xl">👊</span>
             <div>
               <div className="font-semibold text-gray-800">Closed Fist</div>
               <div className="text-sm text-gray-600">Play all sequences</div>
@@ -84,10 +81,10 @@ const GestureInstructions = () => {
           </div>
 
           <div className="flex items-center space-x-3 p-3 bg-orange-50 rounded-lg">
-            <span className="text-2xl">☝</span>
+            <span className="text-2xl">🤏</span>
             <div>
-              <div className="font-semibold text-gray-800">Pointing Up</div>
-              <div className="text-sm text-gray-600">Skip current video</div>
+              <div className="font-semibold text-gray-800">Pinch</div>
+              <div className="text-sm text-gray-600">Return to overview</div>
             </div>
           </div>
         </div>

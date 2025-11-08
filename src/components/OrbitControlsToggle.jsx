@@ -2,11 +2,7 @@ import React from 'react';
 import { useHandTrackingStore } from '../store/handTrackingStore';
 
 const OrbitControlsToggle = () => {
-  const { isOrbitControlsEnabled, toggleOrbitControls, isUIVisible } = useHandTrackingStore();
-
-  if (!isUIVisible) {
-    return null;
-  }
+  const { isOrbitControlsEnabled, toggleOrbitControls } = useHandTrackingStore();
 
   return (
     <div className="fixed bottom-4 left-4 z-50">

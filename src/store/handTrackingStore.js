@@ -40,10 +40,9 @@ export const useHandTrackingStore = create((set, get) => ({
     triggerGestureAction: (gestureName) => {
         const state = get();
         
-        // Allow skip gesture even when locked, ignore others when locked
-        const isSkipGesture = gestureName === 'pinch';
-        if (state.isGestureControlLocked && !isSkipGesture) {
-            console.log('🚫 Gesture control locked - ignoring non-skip gesture:', gestureName);
+        // Ignore gestures if locked (during sequences)
+        if (state.isGestureControlLocked) {
+            console.log('🚫 Gesture control locked - ignoring gesture:', gestureName);
             return;
         }
 
@@ -68,8 +67,8 @@ export const useHandTrackingStore = create((set, get) => ({
                 get().startPlayAllSequence();
                 break;
             case 'pinch':
-                console.log('⏭️ Skipping video');
-                get().skipVideo();
+                console.log('🏠 Returning to overview');
+                get().returnToOverview();
                 break;
             default:
                 console.log('❓ Unknown gesture:', gestureName);
@@ -95,21 +94,6 @@ export const useHandTrackingStore = create((set, get) => ({
             playAllIndex: 0,
             currentScene: 'whales' // Start with whales
         });
-    },
-
-    // Skip video functionality
-    skipVideo: () => {
-        const state = get();
-        
-        if (state.isVideoPlaying) {
-            console.log('⏭️ Skipping current video');
-            // Stop current video and complete the sequence
-            set({ isVideoPlaying: false, currentVideo: null });
-            get().completeSequence();
-        } else {
-            console.log('⏭️ No video playing, returning to overview');
-            get().returnToOverview();
-        }
     },
 
     // Return to overview

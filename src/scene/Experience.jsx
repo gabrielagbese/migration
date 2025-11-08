@@ -6,7 +6,7 @@ import CameraAnimator from "../components/CameraAnimator";
 import { useHandTrackingStore } from "../store/handTrackingStore";
 
 export const Experience = () => {
-  const { isOrbitControlsEnabled, isUIVisible } = useHandTrackingStore();
+  const { isOrbitControlsEnabled } = useHandTrackingStore();
   
   return (
     <>
@@ -52,7 +52,7 @@ export const Experience = () => {
       <CameraAnimator />
       
       {/* Performance Monitor - enabled for gesture control testing */}
-      {isUIVisible && <Perf position="top-left" />}
+      <Perf position="top-left" />
     </>
   );
 };

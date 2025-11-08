@@ -420,8 +420,8 @@ const GestureRecognition = () => {
             {/* Person detection indicator */}
             {isActive && (
               <div className={`px-2 py-1 rounded transition-all ${isPersonDetected
-                  ? 'bg-green-900 bg-opacity-75'
-                  : 'bg-gray-900 bg-opacity-75'
+                ? 'bg-green-900 bg-opacity-75'
+                : 'bg-gray-900 bg-opacity-75'
                 }`}>
                 <span className={`text-xs ${isPersonDetected ? 'text-green-200' : 'text-gray-400'
                   }`}>
@@ -437,8 +437,8 @@ const GestureRecognition = () => {
               <button
                 onClick={() => setShowDebug(!showDebug)}
                 className={`p-1.5 rounded transition-all ${showDebug
-                    ? 'bg-green-600 bg-opacity-75 hover:bg-opacity-100'
-                    : 'bg-gray-800 bg-opacity-75 hover:bg-opacity-100'
+                  ? 'bg-green-600 bg-opacity-75 hover:bg-opacity-100'
+                  : 'bg-gray-800 bg-opacity-75 hover:bg-opacity-100'
                   } text-white`}
                 title={showDebug ? 'Hide Debug' : 'Show Debug'}
               >
@@ -478,8 +478,8 @@ const GestureRecognition = () => {
                   console.log('📹 Selected camera:', camera.label);
                 }}
                 className={`w-full text-left px-2 py-1.5 text-xs rounded transition-colors ${selectedCameraId === camera.deviceId
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
                   }`}
               >
                 <div className="flex items-center space-x-2">
@@ -504,7 +504,7 @@ const GestureRecognition = () => {
               <span className="text-blue-300">Whales</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-gray-300">✌️ Victory</span>
+              <span className="text-gray-300">✌️ Peace</span>
               <span className="text-green-300">Birds</span>
             </div>
             <div className="flex justify-between items-center">

@@ -13,7 +13,7 @@ function App() {
     <>
       <OrbitControlsToggle />
       <UiLayer />
-      <GestureRecognition />
+      <GestureRecognition /> 
       <GestureDebugger />
       <GestureInstructions />
       {/* <GlobeAPI /> */}

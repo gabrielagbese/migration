@@ -16,16 +16,15 @@ const GestureDebugger = () => {
     triggerGestureAction,
     isVideoPlaying,
     currentVideo,
-    isPersonDetected,
-    isUIVisible
+    isPersonDetected
   } = useHandTrackingStore();
 
   const gestureInfo = {
     thumbs_up: { emoji: '👍', name: 'Thumbs Up', action: 'Whales Migration' },
     peace_sign: { emoji: '✌️', name: 'Victory', action: 'Birds Migration' },
     open_hand: { emoji: '👋', name: 'Open Palm', action: 'Humans Migration' },
-    closed_fist: { emoji: '✊', name: 'Closed Fist', action: 'Play All Sequences' },
-    pinch: { emoji: '☝', name: 'Pointing Up', action: 'Skip Video' },
+    closed_fist: { emoji: '👊', name: 'Closed Fist', action: 'Play All Sequences' },
+    pinch: { emoji: '🤏', name: 'Pointing Up', action: 'Return to Overview' },
     none: { emoji: '❌', name: 'No Gesture', action: '' }
   };
 
@@ -34,12 +33,11 @@ const GestureDebugger = () => {
     triggerGestureAction(gestureName);
   };
 
-  if (!isVisible || !isUIVisible) {
+  if (!isVisible) {
     return (
       <button
         onClick={() => setIsVisible(true)}
         className="fixed top-4 left-4 bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-sm font-medium z-50 transition-colors"
-        style={{ display: isUIVisible ? 'block' : 'none' }}
       >
         🧪 Debug Gestures
       </button>

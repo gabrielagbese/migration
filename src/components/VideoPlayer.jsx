@@ -3,7 +3,6 @@ import { useHandTrackingStore } from '../store/handTrackingStore';
 
 const VideoPlayer = () => {
   const videoRef = useRef(null);
-  const audioRef = useRef(null);
   const { isVideoPlaying, currentVideo, setVideoPlaying, isUIVisible } = useHandTrackingStore();
   const [currentSequenceIndex, setCurrentSequenceIndex] = useState(0);
 
@@ -12,13 +11,6 @@ const VideoPlayer = () => {
     whales: ['/videos/whales.mp4'],
     birds: ['/videos/birds.mp4'],
     humans: ['/videos/desert.mp4', '/videos/train.mp4', '/videos/boat.mp4'] // Sequence for human migration
-  };
-
-  // Audio file mapping - corresponding audio for each video
-  const audioFiles = {
-    whales: ['/audio/whales.mp3'],
-    birds: ['/audio/birds.mp3'],
-    humans: ['/audio/desert.mp3', '/audio/train.mp3', '/audio/boat.mp3'] // Sequence for human migration audio
   };
 
   // Get display names for videos
@@ -41,54 +33,30 @@ const VideoPlayer = () => {
 
   useEffect(() => {
     const video = videoRef.current;
-    const audio = audioRef.current;
-    if (!video || !audio) return;
+    if (!video) return;
 
     if (isVideoPlaying && currentVideo) {
       const videoSequence = videoFiles[currentVideo];
-      const audioSequence = audioFiles[currentVideo];
       if (!videoSequence || currentSequenceIndex >= videoSequence.length) return;
 
-      // Start playing current video and audio in sequence
+      // Start playing current video in sequence
       const videoSrc = videoSequence[currentSequenceIndex];
-      const audioSrc = audioSequence[currentSequenceIndex];
-      
       video.src = videoSrc;
-      audio.src = audioSrc;
-      
       video.currentTime = 0;
-      audio.currentTime = 0;
-      
-      // Synchronize playback
-      const playBoth = async () => {
-        try {
-          await Promise.all([
-            video.play(),
-            audio.play()
-          ]);
-        } catch (error) {
-          console.error('Error playing video/audio:', error);
-        }
-      };
-      
-      playBoth();
+      video.play().catch(console.error);
       
       console.log(`🎬 Playing video ${currentSequenceIndex + 1}/${videoSequence.length}: ${videoSrc}`);
-      console.log(`🎵 Playing audio ${currentSequenceIndex + 1}/${audioSequence.length}: ${audioSrc}`);
     } else {
-      // Stop video and audio
+      // Stop video
       video.pause();
-      audio.pause();
       video.src = '';
-      audio.src = '';
     }
   }, [isVideoPlaying, currentVideo, currentSequenceIndex]);
 
   // Handle video end - play next in sequence or finish
   useEffect(() => {
     const video = videoRef.current;
-    const audio = audioRef.current;
-    if (!video || !audio) return;
+    if (!video) return;
 
     const handleVideoEnd = () => {
       const videoSequence = videoFiles[currentVideo];
@@ -106,18 +74,8 @@ const VideoPlayer = () => {
       }
     };
 
-    const handleAudioEnd = () => {
-      // Audio ended - this is mainly for debugging, video should control the sequence
-      console.log(`🎵 Audio ${currentSequenceIndex + 1} ended`);
-    };
-
     video.addEventListener('ended', handleVideoEnd);
-    audio.addEventListener('ended', handleAudioEnd);
-    
-    return () => {
-      video.removeEventListener('ended', handleVideoEnd);
-      audio.removeEventListener('ended', handleAudioEnd);
-    };
+    return () => video.removeEventListener('ended', handleVideoEnd);
   }, [currentVideo, currentSequenceIndex, setVideoPlaying]);
 
   if (!isVideoPlaying || !currentVideo) {
@@ -178,21 +136,6 @@ const VideoPlayer = () => {
       >
         Skip All ⏭️
       </button>
-
-      {/* Gesture skip indicator - Always visible during video playback */}
-      <div className="absolute bottom-6 right-6 bg-black bg-opacity-80 text-white px-4 py-3 rounded-lg text-sm font-medium shadow-lg border border-gray-600">
-        <div className="flex items-center space-x-2">
-          <span className="text-lg">☝</span>
-          <span>Point up to skip</span>
-        </div>
-      </div>
-
-      {/* Hidden audio element for synchronized playback */}
-      <audio
-        ref={audioRef}
-        preload="auto"
-        style={{ display: 'none' }}
-      />
     </div>
   );
 };
